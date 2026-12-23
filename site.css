@@ -1,4 +1,4 @@
-@font-face{font-family:Body;src:url(body.woff2);font-weight:100 900}
+@font-face{font-family:Body;font-display:swap;src:url(body.woff2);font-weight:100 900}
 @font-face{font-family:Bold;src:url(cond.woff2)}
 @font-face{font-family:Fine;src:url(elegant.woff2)}
 @font-face{font-family:Script;src:url(sign.woff2)}
@@ -498,3 +498,11 @@ body:has(dialog[open]){overflow:visible}html:has(dialog[open]){overflow:hidden}#
  @media(max-height:690px){article{width:min(62vw,57svh)}.card p{font-size:14px;line-height:1.3}.card h3{font-size:24px;margin:8px 0 4px}.serial{font-size:9svh}.card .actions{margin:0}.gauge{bottom:1%}.track{top:49%}}
 }
 header.at-end:not(.open):not(:focus-within){visibility:hidden} @media(max-width:760px){footer .actions{gap:2px}.foot{margin:9vw 0;row-gap:6vw}footer p{margin:16px 0}} @media(min-width:761px){.foot{margin:5vw 0}}
+
+.bio img.portrait{width:100%}
+@media(min-width:761px){nav{gap:clamp(10px,1.55vw,32px)}}
+@media(min-width:1171px) and (max-width:1380px){.end span{display:none}}
+@media(max-width:760px){header.open nav{max-height:calc(100dvh - 76px);overflow:auto;font-size:min(9vw,7svh)}.card .actions button,.card .actions a{min-height:44px}}
+#content iframe{flex:1;min-height:0}
+.wheel,.round svg,.round span{animation-play-state:paused}
+body:not(.paused) .moving :is(.wheel,.round svg,.round span){animation-play-state:running}

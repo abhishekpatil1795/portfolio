@@ -241,15 +241,33 @@ $('#mailHelp button').onclick=async e=>{
  try{await navigator.clipboard.writeText(address);e.target.textContent='Copied ✓'}
  catch{const r=document.createRange();r.selectNodeContents($('footer .actions a'));getSelection().removeAllRanges();getSelection().addRange(r);$('#mailHelp span').textContent='Address selected. Use your device’s Copy command.'}
 }
+
+const visibility=new IntersectionObserver(entries=>entries.forEach(e=>e.target.classList.toggle('moving',e.isIntersecting)),{rootMargin:'120px'})
+visibility.observe($('.social'))
+visibility.observe($('footer'))
+const warm=new IntersectionObserver(entries=>{
+ if(!entries.some(e=>e.isIntersecting))return
+ if(!navigator.connection?.saveData)prepareDemos()
+ warm.disconnect()
+},{rootMargin:'500px'})
+warm.observe(run)
+let lastP,lastJ,lastF,lastFan,lastW,lastH,wasFlat
 function draw(){
  raf=0
  const W=innerWidth,H=stage.offsetHeight,sm=W<761
  const progress=el=>{const rect=el.getBoundingClientRect();return clamp(-rect.top/Math.max(1,rect.height-el.firstElementChild.offsetHeight))}
  const p=progress($('.intro')),j=reading>=0?reading:progress(high)*(panels.length-1),f=progress(run)*4
+ const flat=reduce.matches||innerHeight<=520
+ const changed=W!==lastW||H!==lastH||flat!==wasFlat
+ lastW=W;lastH=H;wasFlat=flat
+ const rect=$('#resume').getBoundingClientRect()
+ const fan=flat?0:ease((innerHeight-rect.top)/(innerHeight+rect.height))
  const w=works[0].offsetWidth
  header.classList.toggle('at-end',document.querySelector('footer').getBoundingClientRect().top<40)
  const day=document.elementFromPoint(W*.27,Math.min(98,H*.2))?.closest('.light')
  if(!modal.open&&!header.classList.contains('open'))header.classList.toggle('day',high.getBoundingClientRect().top<=75&&high.getBoundingClientRect().bottom>75?!reduce.matches&&innerHeight>520&&Math.round(j)>=4&&Math.round(j)<9:!!day)
+ if(changed||lastP!==p){
+ lastP=p
  const zoom=(reduce.matches||innerHeight<=520)?0:ease((p-.06)/.69)
  const final=Math.min(H*.255,W*.31)
  const reveal=reduce.matches||innerHeight<=520?0:ease((p-.035)/.22)
@@ -274,18 +292,20 @@ function draw(){
  $('.ticker em').style.transform='translateX('+(p-.4)*W*.55+'px)'
  $('.ticker b').style.transform='translateX('+(.6-p)*W*.65+'px)'
  $('.stamp').style.opacity=ease((p-.78)/.2)
+ }
+ if(changed||lastJ!==j){
+ lastJ=j
  const idx=Math.round(j)
  if(at!==idx){
   at=idx
   $('#number').textContent=String(idx+1).padStart(2,'0')
  }
- const flat=reduce.matches||innerHeight<=520
  const light=!flat&&idx>=4&&idx<9
  spot.classList.toggle('light',light)
  panels.forEach((el,i)=>{
    const d=i-j,show=flat||i===idx
-   el.inert=!show
-   el.hidden=!show
+   if(el.inert===show)el.inert=!show
+   if(el.hidden===show)el.hidden=!show
    if(!show)return
    el.style.opacity=flat?1:1-.42*ease((Math.abs(d)-.22)/.28)
    el.style.transform=flat?'none':'translateY('+d*7+'%) scale('+(1-d*.1)+')'
@@ -294,7 +314,7 @@ function draw(){
    const n=flights.length
    const d=((i-j+2+n)%n)-2
    const visible=d>=-1&&d<3.5
-   img.hidden=!visible
+   if(img.hidden===visible)img.hidden=!visible
    if(!visible)return
    const slot=i%4, left=slot<2, top=slot%2===0
    const z=1/(1+d*.38), travel=z-1
@@ -304,10 +324,10 @@ function draw(){
    img.style.transform='translate(-50%,-50%) translate('+x+'vw,'+y+'svh) rotate('+((left?1:-1)*(top?5:-7)+d*3)+'deg) scale('+z+')'
  })
  $('.spot .meter i').style.transform='scaleX('+((j+1)/panels.length)+')'
- const rect=$('#resume').getBoundingClientRect()
- const fan=flat?0:ease((innerHeight-rect.top)/(innerHeight+rect.height))
- $('.sheet').style.setProperty('--fan',fan)
- if(!reduce.matches&&innerHeight>520){
+ }
+ if(lastFan!==fan){$('.sheet').style.setProperty('--fan',fan);lastFan=fan}
+ if(!flat&&(changed||lastF!==f)){
+  lastF=f
   const index=Math.round(f)
   if(page!==index){
    page=index
@@ -342,6 +362,11 @@ if(!reduce.matches){
 }
 
 const studio=$('.studio'),clip=studio.querySelector('video')
+if(!clip.canPlayType('video/webm; codecs="vp9"'))clip.src='studio.mp4'
+const videoWarm=new IntersectionObserver(([e])=>{
+ if(e.isIntersecting){clip.preload='auto';videoWarm.disconnect()}
+},{rootMargin:'350px'})
+videoWarm.observe(studio)
 let stopped=reduce.matches,onScreen=false
 function updateClip(){
  const play=onScreen&&!stopped&&!document.body.classList.contains('paused')&&!document.hidden
