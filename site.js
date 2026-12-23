@@ -97,7 +97,7 @@ const $=s=>document.querySelector(s)
 const modal=$('dialog'),content=$('#content'),original=$('#original')
 const previews=new Map([
  ['vision.jpeg','vision.jpeg'],['merit.jpg','merit.jpg'],['internship.png','internship.png'],['codex.png','codex.png'],
- ['ai.jpg','ai.pdf'],['speaking.jpg','speaking.pdf'],['research.jpg','research.pdf'],['dista.png','dista.png'],['resume.png','Abhishekpatil_swe.pdf']
+ ['ai.jpg','ai.pdf'],['speaking.jpg','speaking.pdf'],['research.jpg','research.pdf'],['resume.png','Abhishekpatil_swe.pdf']
 ])
 function prepareDemos(){
   if(document.querySelector('link[rel="preconnect"]'))return
@@ -128,8 +128,7 @@ document.querySelectorAll('[data-img],[data-demo]').forEach(link=>link.onclick=e
     const pic=document.createElement('img')
     pic.src=img
     pic.alt=title
-    if(img==='dista.png')pic.className='turned'
-    else if(url.endsWith('.pdf')){
+    if(url.endsWith('.pdf')){
       pic.className='zoom'
       pic.tabIndex=0
       pic.setAttribute('role','button')
@@ -176,7 +175,7 @@ function preview(link){
  const pic=link.querySelector('img').cloneNode()
  pic.loading='eager'
  mount.replaceChildren(pic)
- if(motion.matches && mount.offsetWidth)mount.animate([{transform:'translateY(18px) rotate(3deg)',opacity:.3},{transform:'rotate(-3deg)',opacity:1}],{duration:380,easing:'ease-out'})
+ if(motion.matches && mount.offsetWidth)mount.animate([{transform:'perspective(800px) translateY(28px) rotateY(-18deg) rotate(5deg) scale(.91)',opacity:.3},{transform:'rotate(-3deg)',opacity:1}],{duration:530,easing:'cubic-bezier(.18,.74,.2,1)'})
 }
 function followReading(){
  if(!mount.offsetWidth)return
@@ -228,7 +227,9 @@ function paint(){
   paper.style.pointerEvents=!focus&&t>.23?'none':''
   prop(print,'tape-alpha',1-ease(m*3))
   prop(print,'crop',(m*50)+'%')
-  prop(print,'turn',(t*140)+'deg')
+  prop(print,'turn',(m*240+t*95)+'deg')
+  prop(print,'arc',.68*ease((m-.48)*2))
+  prop($('.reading'),'progress',clamp(scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)))
   prop(print,'ring',ease((m-.45)*2))
   print.style.transform='translate3d('+x*m+'px,'+y*m+'px,0) scale('+((1+(ratio-1)*m+.12*Math.sin(m*Math.PI))/zoom)+')'
   photo.style.transform='rotate('+(4*(1-m))+'deg) rotateX('+(-dy*4*(1-m))+'deg) rotateY('+(dx*6*(1-m))+'deg)'
@@ -280,3 +281,72 @@ document.fonts.ready.then(measure)
 addEventListener('scroll',()=>{if(!active)followReading()},{passive:true})
 
 followReading()
+
+// Decorative movement follows the section's visibility. Keep original headings
+// available to assistive technology and restore the text after the animation.
+const effects=new Set()
+function animateOnce(node,frames,options){
+  const effect=node.animate(frames,options)
+  effects.add(effect)
+  effect.finished.then(()=>effects.delete(effect),()=>effects.delete(effect))
+  return effect
+}
+function lettering(node){
+  const title=node.textContent
+  const run=document.createElement('span')
+  run.setAttribute('aria-hidden','true')
+  node.setAttribute('aria-label',title)
+  const animations=[]
+  for(const ch of title){
+    if(ch===' '){run.append(' ');continue}
+    const letter=document.createElement('span')
+    letter.className='letter'
+    letter.textContent=ch
+    run.append(letter)
+    animations.push(animateOnce(letter,[
+      {transform:'translateY(.36em) rotateX(-68deg)',opacity:.18},
+      {transform:'translateY(0) rotateX(0deg)',opacity:1}
+    ],{duration:550,delay:animations.length*24,fill:'backwards',easing:'cubic-bezier(.2,.8,.22,1)'}))
+  }
+  node.replaceChildren(run)
+  Promise.allSettled(animations.map(a=>a.finished)).then(()=>{
+    node.textContent=title
+    node.removeAttribute('aria-label')
+  })
+}
+if('IntersectionObserver' in window){
+  const trigger=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      if(!entry.isIntersecting)continue
+      const node=entry.target
+      trigger.unobserve(node)
+      if(!motion.matches)continue
+      if(node.matches('.projectTitle,.closing h2'))lettering(node)
+      else if(node.matches('#about figure')){
+        animateOnce(node,[{transform:'rotate(6deg) translateY(36px) scale(.91)'},{transform:'rotate(-4deg) translateY(-3px)'},{transform:'rotate(-3deg)'}],{duration:880,easing:'cubic-bezier(.2,.7,.25,1)'})
+      }else if(node.matches('#resume ul')){
+        Array.from(node.children).forEach((row,i)=>animateOnce(row,[{opacity:.15,transform:'translateX(-20px)'},{opacity:1,transform:'none'}],{delay:i*90,duration:540,easing:'ease-out',fill:'backwards'}))
+      }else{
+        animateOnce(node,[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)'}],{duration:660,easing:'cubic-bezier(.2,.8,.25,1)'})
+      }
+    }
+  },{rootMargin:'0px 0px -6% 0px'})
+  document.querySelectorAll('.projectTitle,.closing h2,#about figure,#resume ul,.award .thumb').forEach(n=>trigger.observe(n))
+}
+for(const screen of document.querySelectorAll('.screen')){
+  screen.addEventListener('pointermove',e=>{
+    if(!active||e.pointerType!=='mouse')return
+    const rect=screen.getBoundingClientRect()
+    const x=clamp((e.clientX-rect.left)/rect.width),y=clamp((e.clientY-rect.top)/rect.height)
+    prop(screen,'pitch',(0.5-y)*6+'deg')
+    prop(screen,'yaw',(x-0.5)*7+'deg')
+    prop(screen,'depth',1.055)
+    prop(screen,'px',x*100+'%')
+    prop(screen,'py',y*100+'%')
+    prop(screen,'glint',1)
+  })
+  screen.addEventListener('pointerleave',()=>screen.removeAttribute('style'))
+}
+motion.addEventListener('change',()=>{
+  if(!motion.matches)for(const effect of effects)effect.cancel()
+})
