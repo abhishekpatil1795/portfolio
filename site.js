@@ -1,58 +1,115 @@
 'use strict'
-function sample(slug, root) {
-  root.replaceChildren()
-  function el(parent, tag, text = '', cls = '') {
-    const e = document.createElement(tag)
-    e.className = cls
-    e.textContent = text
-    parent.append(e)
-    return e
+function booking(root) {
+  const selected = new Set()
+  const unavailable = new Set(['A2','A3','B5','C1','D4','D5'])
+  const box = document.createElement('div')
+  box.className='sample booking'
+  root.append(box)
+  function add(tag,text,cls='',parent=box) {
+    const node=document.createElement(tag)
+    node.className=cls
+    node.textContent=text
+    parent.append(node)
+    return node
   }
-  const box = el(root,'div','','sample')
-  const heading = el(box,'h3')
-  const help = el(box,'p')
-  const body = el(box,'div')
-  const status = el(box,'p','','s-feedback')
-  status.setAttribute('role','status')
-  function intro(title, note) {heading.textContent = title; help.textContent = note}
-  function tell(message) {status.textContent = message}
-  function button(parent, name, action) {
-    const b = el(parent,'button',name)
-    b.type = 'button'
-    b.onclick = () => action(b)
-    return b
+  function action(label,fn,cls,parent){
+    const btn=add('button',label,cls,parent)
+    btn.type='button'
+    btn.onclick=fn
+    return btn
   }
-  if (slug === 'frontrow') {
-    intro('Choose your seats','Select seats together, then hold them in one booking. Faded seats are taken.')
-    const seats = el(body,'div','','s-seats')
-    const selected = new Set()
-    const hold = button(body,'Hold seats',() => {
-      tell('Booking held for ' + Array.from(selected,b=>b.textContent).join(', ') + '.')
-      for (const b of selected) {b.disabled = true; b.setAttribute('aria-pressed','false')}
-      selected.clear()
-      hold.disabled = true
-      hold.textContent = 'Hold seats'
-    })
-    hold.disabled = true
-    for (const r of 'ABCD') for (let i=1; i<=5; i++) {
-      const b = button(seats,r+i, key => {
-        if (selected.has(key)) selected.delete(key)
-        else selected.add(key)
-        key.setAttribute('aria-pressed',String(selected.has(key)))
-        hold.disabled = !selected.size
-        hold.textContent = selected.size ? 'Hold ' + selected.size + (selected.size===1?' seat':' seats') : 'Hold seats'
-      })
-      b.disabled = ['A2','B4','B5','C1','D3'].includes(b.textContent)
-      b.setAttribute('aria-pressed','false')
+  const shows=['4:30 PM','7:00 PM','9:30 PM']
+  let show=shows[1]
+  const price=()=> '₹'+selected.size*240
+  const places=()=>Array.from(selected).sort().join(', ')
+  const heading=()=>{
+    box.replaceChildren()
+    add('div','Pune   /   Cinema 01   /   Booking demo','venue')
+    add('h3','After the Rain')
+    root.scrollTop=0
+  }
+  function choose(){
+    heading()
+    const times=add('div','','showtimes')
+    times.setAttribute('role','group')
+    times.setAttribute('aria-label','Showtime')
+    for(const time of shows){
+      const btn=action(time,()=>{
+        if(show===time)return
+        show=time
+        selected.clear()
+        choose()
+        timesFocus(time)
+      },'',times)
+      btn.setAttribute('aria-pressed',String(show===time))
     }
+    add('div','Screen','screenline')
+    const grid=add('div','','s-seats')
+    const info=add('div','','s-feedback')
+    info.setAttribute('role','status')
+    const hold=action('Hold seats',review,'reserve')
+    function update(){
+      info.textContent=selected.size ? places()+'   ·   '+price() : '₹240 per seat. Grey seats are taken.'
+      hold.disabled=!selected.size
+      hold.textContent=selected.size?'Hold '+selected.size+(selected.size===1?' seat':' seats'):'Hold seats'
+    }
+    for (const row of 'ABCD') for(let i=1;i<=5;i++){
+      const key=row+i
+      const btn=action(key,()=>{
+        if(selected.has(key))selected.delete(key)
+        else selected.add(key)
+        btn.setAttribute('aria-pressed',String(selected.has(key)))
+        update()
+      },'',grid)
+      btn.disabled=unavailable.has(key)
+      btn.setAttribute('aria-pressed',String(selected.has(key)))
+    }
+    update()
   }
+  function timesFocus(time){
+    box.querySelectorAll('.showtimes button')[shows.indexOf(time)].focus()
+  }
+  function review(){
+    heading()
+    add('p','Booking held for '+places()+' at '+show+'.','s-feedback')
+    const ticket=add('div','','ticket')
+    add('strong',selected.size+(selected.size===1?' ticket':' tickets')+' × ₹240','',ticket)
+    add('strong',price(),'',ticket)
+    add('p','This booking stays in your browser. No payment will be taken.')
+    action('Confirm demo booking',confirmBooking,'reserve').focus()
+    action('Change seats',()=>{choose();box.querySelector('.s-seats [aria-pressed=true]').focus()},'change')
+  }
+  function confirmBooking(){
+    heading()
+    const ticket=add('div','','ticket receipt')
+    ticket.setAttribute('role','status')
+    add('strong','Booking confirmed','',ticket)
+    add('span',show+'   ·   '+price(),'',ticket)
+    add('span','Seats   '+places(),'',ticket)
+    add('div','','barcode',ticket).setAttribute('aria-hidden','true')
+    add('small','Demo ticket only. No charge or real reservation.','',ticket)
+    action('Start again',()=>{selected.clear();choose();timesFocus(show)},'reserve').focus()
+  }
+  choose()
 }
+
 const $=s=>document.querySelector(s)
 const modal=$('dialog'),content=$('#content'),original=$('#original')
 const previews=new Map([
  ['vision.jpeg','vision.jpeg'],['merit.jpg','merit.jpg'],['internship.png','internship.png'],['codex.png','codex.png'],
  ['ai.jpg','ai.pdf'],['speaking.jpg','speaking.pdf'],['research.jpg','research.pdf'],['dista.png','dista.png'],['resume.png','Abhishekpatil_swe.pdf']
 ])
+function prepareDemos(){
+  if(document.querySelector('link[rel="preconnect"]'))return
+  const connection=document.createElement('link')
+  connection.rel='preconnect'
+  connection.href='https://abhishekpatil1795.github.io'
+  document.head.append(connection)
+}
+for(const btn of document.querySelectorAll('[data-demo]:not([data-demo="frontrow"])')){
+  btn.addEventListener('pointerenter',prepareDemos,{once:true})
+  btn.addEventListener('focus',prepareDemos,{once:true})
+}
 const demos=new Map(['AgentKernel','switchyard-llm-gateway','nexuskv','relaybench'].map(name=>[name,'https://abhishekpatil1795.github.io/'+name+'/']))
 demos.set('frontrow','https://frontrow-booking.onrender.com/')
 $('#close').onclick=()=>modal.close()
@@ -81,15 +138,28 @@ document.querySelectorAll('[data-img],[data-demo]').forEach(link=>link.onclick=e
       pic.onkeydown=event=>{if(['Enter',' '].includes(event.key)){event.preventDefault();pic.click()}}
     }
     content.append(pic)
-  }else if(demo==='frontrow')sample(demo,content)
+  }else if(demo==='frontrow')booking(content)
   else{
     const frame=document.createElement('iframe')
     frame.title=title+' interactive demo'
     frame.referrerPolicy='no-referrer'
     frame.sandbox='allow-scripts allow-forms' + (new URL(url).origin===location.origin?'':' allow-same-origin')
     frame.allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'"
+    const loading=document.createElement('div')
+    loading.className='loading-demo'
+    loading.setAttribute('role','status')
+    loading.textContent='Opening '+title+'…'
+    const delay=setTimeout(()=>{
+      if(!loading.isConnected)return
+      loading.textContent='Still loading '+title+'. You can wait or retry.'
+      const retry=document.createElement('button')
+      retry.textContent='Retry'
+      retry.onclick=()=>{link.click()}
+      loading.append(retry)
+    },10000)
+    frame.onload=()=>{clearTimeout(delay);loading.remove()}
     frame.src=url
-    content.append(frame)
+    content.append(loading,frame)
   }
   modal.showModal()
   content.scrollTop=content.scrollLeft=0
