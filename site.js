@@ -1,3 +1,4 @@
+'use strict'
 function sample(slug, root) {
   root.replaceChildren()
   function el(parent, tag, text = '', cls = '') {
@@ -15,31 +16,11 @@ function sample(slug, root) {
   status.setAttribute('role','status')
   function intro(title, note) {heading.textContent = title; help.textContent = note}
   function tell(message) {status.textContent = message}
-  function row(parent = body) {return el(parent,'div','','s-row')}
   function button(parent, name, action) {
     const b = el(parent,'button',name)
     b.type = 'button'
     b.onclick = () => action(b)
     return b
-  }
-  function field(parent,name,value = '') {
-    const x = el(parent,'input')
-    x.setAttribute('aria-label',name)
-    x.placeholder = name
-    x.maxLength = 120
-    x.value = value
-    return x
-  }
-  function submit(name, initial, verb, run) {
-    const form = el(body,'form','','s-row')
-    const x = field(form,name,initial)
-    x.required = true
-    el(form,'button',verb).type = 'submit'
-    form.onsubmit = event => {
-      event.preventDefault()
-      if (!x.value.trim()) {tell('Enter a value first.'); x.focus(); return}
-      run(x.value.trim(),x)
-    }
   }
   if (slug === 'frontrow') {
     intro('Choose your seats','Select seats together, then hold them in one booking. Faded seats are taken.')
@@ -66,44 +47,166 @@ function sample(slug, root) {
     }
   }
 }
-const $=s=>document.querySelector(s), modal=$('dialog'),content=$('#content'),original=$('#original')
+const $=s=>document.querySelector(s)
+const modal=$('dialog'),content=$('#content'),original=$('#original')
+const previews=new Map([
+ ['vision.jpeg','vision.jpeg'],['merit.jpg','merit.jpg'],['internship.png','internship.png'],['codex.png','codex.png'],
+ ['ai.jpg','ai.pdf'],['speaking.jpg','speaking.pdf'],['research.jpg','research.pdf'],['dista.png','dista.png'],['resume.png','Abhishekpatil_swe.pdf']
+])
+const demos=new Map(['AgentKernel','switchyard-llm-gateway','nexuskv','relaybench'].map(name=>[name,'https://abhishekpatil1795.github.io/'+name+'/']))
+demos.set('frontrow','https://frontrow-booking.onrender.com/')
 $('#close').onclick=()=>modal.close()
-modal.onclose=()=>content.replaceChildren()
+modal.onclose=()=>{if(!modal.open)content.replaceChildren()}
 document.querySelectorAll('[data-img],[data-demo]').forEach(link=>link.onclick=e=>{
   e.preventDefault()
   const {img,demo}=link.dataset
-  const title=img?(link.querySelector('strong')?.textContent||'Résumé'):link.querySelector('.projectTitle').firstChild.textContent
+  const url=img?previews.get(img):demos.get(demo)
+  if(!url)return
+  const title=img?(link.querySelector('strong')?.textContent||'Résumé'):link.closest('article').querySelector('h3').textContent
   $('#title').textContent=title
   content.replaceChildren()
-  original.href=img?link.href:demo==='frontrow'?'https://frontrow-booking.onrender.com/':'https://abhishekpatil1795.github.io/'+demo+'/'
-  original.textContent=img?(link.href.endsWith('.pdf')?'Open PDF':'Original photo'):demo==='frontrow'?'Hosted app':'Open demo'
+  original.href=url
+  original.textContent=img?(url.endsWith('.pdf')?'Open PDF':'View image'):demo==='frontrow'?'Hosted app':'Open demo'
   if(img){
-    let pic=document.createElement('img')
-    pic.src=img;pic.alt=link.innerText||title
+    const pic=document.createElement('img')
+    pic.src=img
+    pic.alt=title
     if(img==='dista.png')pic.className='turned'
-    else if(img==='resume.png'||link.href.endsWith('.pdf')){
-      pic.className='zoom';pic.onclick=()=>pic.classList.toggle('large')
+    else if(url.endsWith('.pdf')){
+      pic.className='zoom'
+      pic.tabIndex=0
+      pic.setAttribute('role','button')
+      pic.setAttribute('aria-label','Toggle zoom for '+title)
+      pic.onclick=()=>pic.classList.toggle('large')
+      pic.onkeydown=event=>{if(['Enter',' '].includes(event.key)){event.preventDefault();pic.click()}}
     }
     content.append(pic)
-  }else if(demo==='frontrow'){sample(demo,content)}
+  }else if(demo==='frontrow')sample(demo,content)
   else{
     const frame=document.createElement('iframe')
     frame.title=title+' interactive demo'
-    frame.src=original.href;frame.referrerPolicy='no-referrer'
+    frame.referrerPolicy='no-referrer'
+    frame.sandbox='allow-scripts allow-forms' + (new URL(url).origin===location.origin?'':' allow-same-origin')
+    frame.allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'"
+    frame.src=url
     content.append(frame)
   }
-  modal.showModal();content.scrollTop=0;$('#close').focus()
+  modal.showModal()
+  content.scrollTop=content.scrollLeft=0
+  $('#close').focus()
 })
-const motion=matchMedia('(prefers-reduced-motion:no-preference)'),wheel=$('.burst')
-function roll(){
-  const y=Math.min(scrollY,innerHeight)
-  wheel.style.setProperty('--spin',12+y*.65+'deg')
-  wheel.style.setProperty('--travel',Math.min(135,y*.28)+'%')
+const awards=[...document.querySelectorAll('.award')]
+const mount=$('.mount')
+let selected
+function preview(link){
+ if(link===selected||!previews.has(link.dataset.img))return
+ selected?.classList.remove('selected')
+ selected=link
+ selected.classList.add('selected')
+ const pic=link.querySelector('img').cloneNode()
+ pic.loading='eager'
+ mount.replaceChildren(pic)
+ if(motion.matches && mount.offsetWidth)mount.animate([{transform:'translateY(18px) rotate(3deg)',opacity:.3},{transform:'rotate(-3deg)',opacity:1}],{duration:380,easing:'ease-out'})
 }
-addEventListener('scroll',roll,{passive:true});roll()
-const appear=new IntersectionObserver(items=>items.forEach(item=>{
- if(!item.isIntersecting)return
- if(motion.matches)item.target.animate([{opacity:.25,transform:'translateY(28px)'},{opacity:1,transform:'none'}],{duration:520,easing:'ease-out'})
- appear.unobserve(item.target)
-}))
-document.querySelectorAll('article,.award').forEach(el=>appear.observe(el))
+function followReading(){
+ if(!mount.offsetWidth)return
+ const line=innerHeight*.46
+ const current=awards.find(a=>a.getBoundingClientRect().bottom>=line)
+ preview(current||awards.at(-1))
+}
+awards.forEach(a=>{
+ a.addEventListener('mouseenter',()=>preview(a))
+ a.addEventListener('focus',()=>preview(a))
+})
+$('.records').addEventListener('mouseleave',followReading)
+
+const motion = matchMedia('(prefers-reduced-motion: no-preference)')
+const opening = $('.opening'), paper = $('.paper'), stage = $('.scene')
+const print = $('.print'), arrow = $('.pointer'), photo = $('.photo')
+const tracks = [...document.querySelectorAll('.kinetic div')]
+const cases = [...document.querySelectorAll('article')]
+const clamp = x => Math.min(1, Math.max(0, x))
+function ease(x) { x=clamp(x); return x*x*(3-2*x) }
+function prop(el, name, value) { el.style.setProperty('--'+name, value) }
+let ticking=false, layout, active=false, pointerX=0, pointerY=0, dx=0, dy=0
+function measure() {
+  if (!active) return
+  const previous=paper.style.transform
+  paper.style.transform='none'
+  const panel=paper.getBoundingClientRect(), art=$('.art').getBoundingClientRect()
+  const overflow=Math.max(0, panel.height-innerHeight)
+  layout={overflow, distance:Math.max(1,opening.offsetHeight-stage.offsetHeight),
+    x:panel.width/2-art.left-art.width/2,y:panel.height/2+overflow/2-(art.top-panel.top+art.height/2),
+    size:art.width, ratio:Math.min(innerWidth*.57,innerHeight*.46,475)/art.width}
+  paper.style.transform=previous
+  stage.style.top=-overflow+'px'
+  schedule()
+}
+function paint(){
+  ticking=false
+  if(!active || !layout) return
+  const {overflow,distance,x,y,size,ratio}=layout
+  const t=clamp((scrollY-overflow)/distance), center=ease((t-.09)/.72)
+  const focus=paper.contains(document.activeElement) && document.activeElement.matches(':focus-visible')
+  const pull=focus?0:ease(t/.82), zoom=1-.27*pull
+  const m=focus?0:center
+  dx+=(pointerX-dx)*.13;dy+=(pointerY-dy)*.13
+  paper.style.transform='scale('+zoom+')'
+  prop(paper,'ink-alpha',focus?1:1-ease((t-.035)/.2))
+  prop(paper,'paper-alpha',focus?1:1-ease((t-.14)/.24))
+  prop(stage,'type-alpha',focus?0:ease((t-.375)/.16))
+  paper.style.pointerEvents=!focus&&t>.23?'none':''
+  prop(print,'tape-alpha',1-ease(m*3))
+  prop(print,'crop',(m*50)+'%')
+  prop(print,'turn',(t*140)+'deg')
+  prop(print,'ring',ease((m-.45)*2))
+  print.style.transform='translate3d('+x*m+'px,'+y*m+'px,0) scale('+((1+(ratio-1)*m+.12*Math.sin(m*Math.PI))/zoom)+')'
+  photo.style.transform='rotate('+(4*(1-m))+'deg) rotateX('+(-dy*4*(1-m))+'deg) rotateY('+(dx*6*(1-m))+'deg)'
+  const exit=focus?0:ease((t-.02)/.96)
+  const px=(x*exit*zoom-size*(.17*Math.sin(exit*Math.PI)+.02*exit)+dx*22)/zoom
+  const py=(y*exit*zoom+size*(.48*exit-.2*Math.sin(exit*Math.PI))+dy*18)/zoom
+  arrow.style.transform='translate3d('+px+'px,'+py+'px,0) rotate('+(-10-exit*27)+'deg) scale('+(1+Math.sin(exit*Math.PI)*.38)+')'
+  arrow.style.opacity=1-ease((exit-.81)/.19)
+  tracks.forEach((el,i)=>el.style.transform='translate3d('+((i?1:-1)*(t-.7)*innerWidth*.63)+'px,0,0)')
+  for (const card of cases){
+    const bounds=card.getBoundingClientRect()
+    const enter=ease((innerHeight-bounds.top)/(innerHeight*.6))
+    const leave=ease((-bounds.top+innerHeight*.04)/bounds.height)
+    prop(card,'angle',((1-enter)*-10+leave*6)+'deg')
+    prop(card,'rise',((1-enter)*64-leave*46)+'px')
+    prop(card,'lift',.88+enter*.12-leave*.06)
+    prop(card,'count',((1-enter)*60-leave*75)+'px')
+  }
+  followReading()
+  const sheet=$('.sheet'), footer=$('footer')
+  if(sheet && footer){
+    const r=ease((innerHeight-sheet.getBoundingClientRect().top)/Math.min(innerHeight*.8,540))
+    prop(sheet,'tilt',(-13+r*17)+'deg')
+    prop(sheet,'spread',r)
+    const end=ease((innerHeight-footer.getBoundingClientRect().top)/footer.offsetHeight)
+    prop(footer,'slide',end)
+  }
+  if(Math.abs(pointerX-dx)+Math.abs(pointerY-dy)>.01)schedule()
+}
+function schedule(){if(active&&!ticking){ticking=true;requestAnimationFrame(paint)}}
+function configure(){
+  active=motion.matches
+  document.documentElement.classList.toggle('motion',active)
+  if(active){measure();return}
+  for(const el of [stage,paper,print,arrow,photo,...tracks,...cases,$('.sheet'),$('footer')])el?.removeAttribute('style')
+}
+addEventListener('scroll',schedule,{passive:true})
+addEventListener('resize',measure)
+document.addEventListener('focusin',schedule)
+document.addEventListener('focusout',schedule)
+stage.addEventListener('pointermove',e=>{
+  if(!active||e.pointerType!=='mouse')return
+  pointerX=e.clientX/innerWidth*2-1;pointerY=e.clientY/innerHeight*2-1;schedule()
+})
+stage.addEventListener('pointerleave',()=>{pointerX=pointerY=0;schedule()})
+motion.addEventListener('change',configure)
+configure()
+document.fonts.ready.then(measure)
+addEventListener('scroll',()=>{if(!active)followReading()},{passive:true})
+
+followReading()
