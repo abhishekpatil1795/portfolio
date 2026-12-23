@@ -96,7 +96,8 @@ function booking(root) {
 const $=s=>document.querySelector(s)
 const modal=$('dialog'),content=$('#content'),original=$('#original')
 const previews=new Map([
- ['vision.jpeg','vision.jpeg'],['merit.jpg','merit.jpg'],['internship.png','internship.png'],['codex.png','codex.png'],
+ ['event794.jpg','event794.jpg'], ['event795.jpg','event795.jpg'], ['event796.jpg','event796.jpg'], ['event797.jpg','event797.jpg'], ['event798.jpg','event798.jpg'], ['event799.jpg','event799.jpg'],
+ ['vision.jpeg','vision.jpeg'],['merit.jpg','merit.jpg'],['internship.png','internship.png'],['codex.png','codex.png'],['adobe.jpg','adobe.pdf'],
  ['ai.jpg','ai.pdf'],['speaking.jpg','speaking.pdf'],['research.jpg','research.pdf'],['resume.png','Abhishekpatil_swe.pdf']
 ])
 function prepareDemos(){
@@ -113,9 +114,10 @@ for(const btn of document.querySelectorAll('[data-demo]:not([data-demo="frontrow
 const demos=new Map(['AgentKernel','switchyard-llm-gateway','nexuskv','relaybench'].map(name=>[name,'https://abhishekpatil1795.github.io/'+name+'/']))
 demos.set('frontrow','https://frontrow-booking.onrender.com/')
 $('#close').onclick=()=>modal.close()
-modal.onclose=()=>{if(!modal.open)content.replaceChildren()}
+let reading=-1;modal.onclose=()=>{if(!modal.open){content.replaceChildren();if(reading>=0){const rect=high.getBoundingClientRect();if(!reduce.matches&&innerHeight>520)scrollTo({top:scrollY+rect.top+reading*(rect.height-spot.offsetHeight)/(panels.length-1),behavior:'instant'});reading=-1;schedule()}}}
 document.querySelectorAll('[data-img],[data-demo]').forEach(link=>link.onclick=e=>{
   e.preventDefault()
+  if(link.classList.contains('certPanel'))reading=panels.indexOf(link)
   const {img,demo}=link.dataset
   const url=img?previews.get(img):demos.get(demo)
   if(!url)return
@@ -128,7 +130,7 @@ document.querySelectorAll('[data-img],[data-demo]').forEach(link=>link.onclick=e
     const pic=document.createElement('img')
     pic.src=img
     pic.alt=title
-    if(url.endsWith('.pdf')){
+    if(url.endsWith('.pdf')||img.startsWith('event')){
       pic.className='zoom'
       pic.tabIndex=0
       pic.setAttribute('role','button')
@@ -164,189 +166,200 @@ document.querySelectorAll('[data-img],[data-demo]').forEach(link=>link.onclick=e
   content.scrollTop=content.scrollLeft=0
   $('#close').focus()
 })
-const awards=[...document.querySelectorAll('.award')]
-const mount=$('.mount')
-let selected
-function preview(link){
- if(link===selected||!previews.has(link.dataset.img))return
- selected?.classList.remove('selected')
- selected=link
- selected.classList.add('selected')
- const pic=link.querySelector('img').cloneNode()
- pic.loading='eager'
- mount.replaceChildren(pic)
- if(motion.matches && mount.offsetWidth)mount.animate([{transform:'perspective(800px) translateY(28px) rotateY(-18deg) rotate(5deg) scale(.91)',opacity:.3},{transform:'rotate(-3deg)',opacity:1}],{duration:530,easing:'cubic-bezier(.18,.74,.2,1)'})
+const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+const list=q=>Array.from(document.querySelectorAll(q))
+const clamp=x=>Math.max(0,Math.min(1,x))
+const ease=x=>clamp(x)**2*(3-2*clamp(x))
+const menu=$('#menu'),header=$('header')
+function expand(open){
+ header.classList.toggle('open',open)
+ menu.setAttribute('aria-expanded',String(open))
 }
-function followReading(){
- if(!mount.offsetWidth)return
- const line=innerHeight*.46
- const current=awards.find(a=>a.getBoundingClientRect().bottom>=line)
- preview(current||awards.at(-1))
+menu.onclick=()=>expand(!header.classList.contains('open'))
+header.addEventListener('click',e=>{if(e.target.closest('a'))expand(false)})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&header.classList.contains('open')){expand(false);menu.focus()}})
+const panels=list('.certPanel'),works=list('article')
+const rail=$('.rail'),run=$('.run'),stage=$('.stage'),high=$('#highlights')
+const palette=['#17171f','#141b36','#193129','#32213b','#332322']
+const features=['#17151c','#eee8dc','#22202a']
+let at=-1,page=-1,raf=0
+function go(section,n,count){
+ const box=section.getBoundingClientRect()
+ const top=scrollY+box.top+clamp(n/(count-1))*(box.height-section.firstElementChild.offsetHeight)
+ scrollTo({top,behavior:reduce.matches?'instant':'smooth'})
 }
-awards.forEach(a=>{
- a.addEventListener('mouseenter',()=>preview(a))
- a.addEventListener('focus',()=>preview(a))
+list('.arrows button').forEach((b,i)=>b.onclick=()=>go(high,(at+(i?1:panels.length-1))%panels.length,panels.length))
+list('.gauge button').forEach((b,i)=>b.onclick=()=>go(run,(page+(i?1:4))%5,5))
+works.forEach((work,i)=>{
+ const show=()=>{
+   $('#title').textContent=work.querySelector('h3').textContent
+   original.href=work.querySelector('a').href
+   original.textContent='Source'
+   const copy=document.createElement('div')
+   copy.className='description'
+   copy.append(work.querySelector('template').content.cloneNode(true))
+   const demo=work.querySelector('[data-demo]')
+   const action=document.createElement('button')
+   action.textContent='Live demo ↗'
+   action.className='cta'
+   action.onclick=()=>demo.click()
+   copy.append(action)
+   content.replaceChildren(copy)
+   modal.showModal()
+   $('#close').focus()
+ }
+ work.querySelector('.cover').onclick=work.querySelector('.details').onclick=show
+ work.onfocusin=e=>{
+   if(!reduce.matches&&i!==page&&e.target.matches(':focus-visible')){
+    const box=run.getBoundingClientRect()
+    scrollTo({top:scrollY+box.top+i*(box.height-rail.offsetHeight)/4,behavior:'instant'})
+   }
+ }
 })
-$('.records').addEventListener('mouseleave',followReading)
+function swipe(el,target,which,count){
+ let start
+ el.addEventListener('touchstart',e=>{start=e.touches[0]},{passive:true})
+ el.addEventListener('touchend',e=>{
+   if(!start||reduce.matches)return
+   const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY
+   if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4)go(target,which()-Math.sign(dx),count)
+ },{passive:true})
+}
+swipe(rail,run,()=>page,5)
+swipe($('.spot'),high,()=>at,panels.length)
+list('.wheel').forEach(r=>Array.from(r.children).forEach((el,i)=>el.style.transform='rotateY('+360*i/r.children.length+'deg) translateZ(39vw)'))
+$('.pause').onclick=e=>{
+ const paused=document.body.classList.toggle('paused')
+ e.target.setAttribute('aria-pressed',paused)
+ e.target.textContent=paused?'Resume motion':'Pause motion'
+}
+const flights=list('.flight img'),spot=$('.spot')
+const mailHelp=$('#mailHelp')
+$('.round').addEventListener('click',()=>{mailHelp.hidden=false})
+$('#mailHelp button').onclick=async e=>{
+ const address=$('.round').href.slice(7)
+ try{await navigator.clipboard.writeText(address);e.target.textContent='Copied ✓'}
+ catch{const r=document.createRange();r.selectNodeContents($('footer .actions a'));getSelection().removeAllRanges();getSelection().addRange(r);$('#mailHelp span').textContent='Address selected. Use your device’s Copy command.'}
+}
+function draw(){
+ raf=0
+ const W=innerWidth,H=stage.offsetHeight,sm=W<761
+ const progress=el=>{const rect=el.getBoundingClientRect();return clamp(-rect.top/Math.max(1,rect.height-el.firstElementChild.offsetHeight))}
+ const p=progress($('.intro')),j=reading>=0?reading:progress(high)*(panels.length-1),f=progress(run)*4
+ const w=works[0].offsetWidth
+ header.classList.toggle('at-end',document.querySelector('footer').getBoundingClientRect().top<40)
+ const day=document.elementFromPoint(W*.27,Math.min(98,H*.2))?.closest('.light')
+ if(!modal.open&&!header.classList.contains('open'))header.classList.toggle('day',high.getBoundingClientRect().top<=75&&high.getBoundingClientRect().bottom>75?!reduce.matches&&innerHeight>520&&Math.round(j)>=4&&Math.round(j)<9:!!day)
+ const zoom=(reduce.matches||innerHeight<=520)?0:ease((p-.06)/.69)
+ const final=Math.min(H*.255,W*.31)
+ const reveal=reduce.matches||innerHeight<=520?0:ease((p-.035)/.22)
+ const dim=(reduce.matches||innerHeight<=520)?1:1-ease(p/.28)
+ const size=(sm?Math.max(W*1.24,H*.73):Math.max(W*.59,H*1.04))*(1-zoom)+final*2.16*zoom
+ const startX=(sm?.5:.72)*W*(1-zoom)+W*.5*zoom-size*.50
+ const startY=(sm?H*.255-size*.38:Math.min(0,H*.4-size*.38))*(1-zoom)+(H*.5-size*.5)*zoom
+ $('.campus').style.setProperty('--fade',(1-zoom)*(sm?0:32)+'%')
+ if($('.campus').style.width!==W+'px')$('.campus').style.width=W+'px'
+ $('.campus').style.transform='translate3d('+startX+'px,'+startY+'px,0) scale('+size/W+')'
+ const R=size/2.16, cx=startX+size/2,cy=startY+size/2
+ $('.aperture').style.opacity=1-reveal
+ $('.iris').style.opacity=reveal
+ const placement='translate3d('+(cx-150)+'px,'+(cy-150)+'px,0) scale('
+ $('.iris').style.transform=placement+(R/150)+')'
+ $('.orbit').style.transform=placement+((R*2+W*.025)/300)+')'
+ $('.orbit').style.opacity=reveal
+ for(const sel of ['.headline','.badges','.shade']){
+   $(sel).style.opacity=dim
+   $(sel).style.visibility=dim?'visible':'hidden'
+ }
+ $('.ticker em').style.transform='translateX('+(p-.4)*W*.55+'px)'
+ $('.ticker b').style.transform='translateX('+(.6-p)*W*.65+'px)'
+ $('.stamp').style.opacity=ease((p-.78)/.2)
+ const idx=Math.round(j)
+ if(at!==idx){
+  at=idx
+  $('#number').textContent=String(idx+1).padStart(2,'0')
+ }
+ const flat=reduce.matches||innerHeight<=520
+ const light=!flat&&idx>=4&&idx<9
+ spot.classList.toggle('light',light)
+ panels.forEach((el,i)=>{
+   const d=i-j,show=flat||i===idx
+   el.inert=!show
+   el.hidden=!show
+   if(!show)return
+   el.style.opacity=flat?1:1-.42*ease((Math.abs(d)-.22)/.28)
+   el.style.transform=flat?'none':'translateY('+d*7+'%) scale('+(1-d*.1)+')'
+ })
+ if(!flat)flights.forEach((img,i)=>{
+   const n=flights.length
+   const d=((i-j+2+n)%n)-2
+   const visible=d>=-1&&d<3.5
+   img.hidden=!visible
+   if(!visible)return
+   const slot=i%4, left=slot<2, top=slot%2===0
+   const z=1/(1+d*.38), travel=z-1
+   const x=(left?-1:1)*((sm?24:32)+(sm?9:13)*travel)
+   const y=(top?-1:1)*((sm?28:15)+(sm?(travel>0?18:3):10)*travel)
+   img.style.opacity=(1-ease((-d-.45)/.55))*(1-ease((d-2.5)/1))
+   img.style.transform='translate(-50%,-50%) translate('+x+'vw,'+y+'svh) rotate('+((left?1:-1)*(top?5:-7)+d*3)+'deg) scale('+z+')'
+ })
+ $('.spot .meter i').style.transform='scaleX('+((j+1)/panels.length)+')'
+ const rect=$('#resume').getBoundingClientRect()
+ const fan=flat?0:ease((innerHeight-rect.top)/(innerHeight+rect.height))
+ $('.sheet').style.setProperty('--fan',fan)
+ if(!reduce.matches&&innerHeight>520){
+  const index=Math.round(f)
+  if(page!==index){
+   page=index
+   rail.style.backgroundColor=palette[index]
+   $('.gauge b').textContent='0'+(index+1)
+   works.forEach((el,i)=>el.classList.toggle('current',i===page))
+  }
+  $('.track').style.transform='translate3d('+(-w*.5-f*(w+W*.07))+'px,-46%,0)'
+  works.forEach((el,i)=>{
+   const delta=Math.max(-1,Math.min(1,i-f))
+   el.firstElementChild.style.transform='rotateY('+(-delta*14)+'deg) translateY('+delta*-7+'%)'
+   el.firstElementChild.style.opacity=1-Math.abs(delta)*.48
+  })
+  $('.gauge i').style.transform='scaleX('+((1+f)/5)+')'
 
-const motion = matchMedia('(prefers-reduced-motion: no-preference)')
-const opening = $('.opening'), paper = $('.paper'), stage = $('.scene')
-const print = $('.print'), arrow = $('.pointer'), photo = $('.photo')
-const tracks = [...document.querySelectorAll('.kinetic div')]
-const cases = [...document.querySelectorAll('article')]
-const clamp = x => Math.min(1, Math.max(0, x))
-function ease(x) { x=clamp(x); return x*x*(3-2*x) }
-function prop(el, name, value) { el.style.setProperty('--'+name, value) }
-let ticking=false, layout, active=false, pointerX=0, pointerY=0, dx=0, dy=0
-function measure() {
-  if (!active) return
-  const previous=paper.style.transform
-  paper.style.transform='none'
-  const panel=paper.getBoundingClientRect(), art=$('.art').getBoundingClientRect()
-  const overflow=Math.max(0, panel.height-innerHeight)
-  layout={overflow, distance:Math.max(1,opening.offsetHeight-stage.offsetHeight),
-    x:panel.width/2-art.left-art.width/2,y:panel.height/2+overflow/2-(art.top-panel.top+art.height/2),
-    size:art.width, ratio:Math.min(innerWidth*.57,innerHeight*.46,475)/art.width}
-  paper.style.transform=previous
-  stage.style.top=-overflow+'px'
-  schedule()
+ }
 }
-function paint(){
-  ticking=false
-  if(!active || !layout) return
-  const {overflow,distance,x,y,size,ratio}=layout
-  const t=clamp((scrollY-overflow)/distance), center=ease((t-.09)/.72)
-  const focus=paper.contains(document.activeElement) && document.activeElement.matches(':focus-visible')
-  const pull=focus?0:ease(t/.82), zoom=1-.27*pull
-  const m=focus?0:center
-  dx+=(pointerX-dx)*.13;dy+=(pointerY-dy)*.13
-  paper.style.transform='scale('+zoom+')'
-  prop(paper,'ink-alpha',focus?1:1-ease((t-.035)/.2))
-  prop(paper,'paper-alpha',focus?1:1-ease((t-.14)/.24))
-  prop(stage,'type-alpha',focus?0:ease((t-.375)/.16))
-  paper.style.pointerEvents=!focus&&t>.23?'none':''
-  prop(print,'tape-alpha',1-ease(m*3))
-  prop(print,'crop',(m*50)+'%')
-  prop(print,'turn',(m*240+t*95)+'deg')
-  prop(print,'arc',.68*ease((m-.48)*2))
-  prop($('.reading'),'progress',clamp(scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)))
-  prop(print,'ring',ease((m-.45)*2))
-  print.style.transform='translate3d('+x*m+'px,'+y*m+'px,0) scale('+((1+(ratio-1)*m+.12*Math.sin(m*Math.PI))/zoom)+')'
-  photo.style.transform='rotate('+(4*(1-m))+'deg) rotateX('+(-dy*4*(1-m))+'deg) rotateY('+(dx*6*(1-m))+'deg)'
-  const exit=focus?0:ease((t-.02)/.96)
-  const px=(x*exit*zoom-size*(.17*Math.sin(exit*Math.PI)+.02*exit)+dx*22)/zoom
-  const py=(y*exit*zoom+size*(.48*exit-.2*Math.sin(exit*Math.PI))+dy*18)/zoom
-  arrow.style.transform='translate3d('+px+'px,'+py+'px,0) rotate('+(-10-exit*27)+'deg) scale('+(1+Math.sin(exit*Math.PI)*.38)+')'
-  arrow.style.opacity=1-ease((exit-.81)/.19)
-  tracks.forEach((el,i)=>el.style.transform='translate3d('+((i?1:-1)*(t-.7)*innerWidth*.63)+'px,0,0)')
-  for (const card of cases){
-    const bounds=card.getBoundingClientRect()
-    const enter=ease((innerHeight-bounds.top)/(innerHeight*.6))
-    const leave=ease((-bounds.top+innerHeight*.04)/bounds.height)
-    prop(card,'angle',((1-enter)*-10+leave*6)+'deg')
-    prop(card,'rise',((1-enter)*64-leave*46)+'px')
-    prop(card,'lift',.88+enter*.12-leave*.06)
-    prop(card,'count',((1-enter)*60-leave*75)+'px')
-  }
-  followReading()
-  const sheet=$('.sheet'), footer=$('footer')
-  if(sheet && footer){
-    const r=ease((innerHeight-sheet.getBoundingClientRect().top)/Math.min(innerHeight*.8,540))
-    prop(sheet,'tilt',(-13+r*17)+'deg')
-    prop(sheet,'spread',r)
-    const end=ease((innerHeight-footer.getBoundingClientRect().top)/footer.offsetHeight)
-    prop(footer,'slide',end)
-  }
-  if(Math.abs(pointerX-dx)+Math.abs(pointerY-dy)>.01)schedule()
-}
-function schedule(){if(active&&!ticking){ticking=true;requestAnimationFrame(paint)}}
-function configure(){
-  active=motion.matches
-  document.documentElement.classList.toggle('motion',active)
-  if(active){measure();return}
-  for(const el of [stage,paper,print,arrow,photo,...tracks,...cases,$('.sheet'),$('footer')])el?.removeAttribute('style')
-}
+function schedule(){if(!raf)raf=requestAnimationFrame(draw)}
 addEventListener('scroll',schedule,{passive:true})
-addEventListener('resize',measure)
-document.addEventListener('focusin',schedule)
-document.addEventListener('focusout',schedule)
-stage.addEventListener('pointermove',e=>{
-  if(!active||e.pointerType!=='mouse')return
-  pointerX=e.clientX/innerWidth*2-1;pointerY=e.clientY/innerHeight*2-1;schedule()
-})
-stage.addEventListener('pointerleave',()=>{pointerX=pointerY=0;schedule()})
-motion.addEventListener('change',configure)
-configure()
-document.fonts.ready.then(measure)
-addEventListener('scroll',()=>{if(!active)followReading()},{passive:true})
+addEventListener('resize',schedule)
+reduce.addEventListener('change',schedule)
+document.fonts.ready.then(schedule)
+draw()
+if(!reduce.matches){
+ const wave=new IntersectionObserver(entries=>entries.forEach(({isIntersecting,target})=>{
+   if(isIntersecting){
+    wave.unobserve(target)
+    if(!reduce.matches)target.animate([{opacity:.12,transform:'translateY(22px)'},{opacity:1,transform:'none'}],{duration:600,easing:'cubic-bezier(.23,1,.32,1)'})
+   }
+ }),{rootMargin:'0px 0px -4% 0px'})
+ list('.statement h2,.bio h2,.awards h2,.title h2,.duo h2,.stats,.thumb').forEach(n=>wave.observe(n))
+}
 
-followReading()
-
-// Decorative movement follows the section's visibility. Keep original headings
-// available to assistive technology and restore the text after the animation.
-const effects=new Set()
-function animateOnce(node,frames,options){
-  const effect=node.animate(frames,options)
-  effects.add(effect)
-  effect.finished.then(()=>effects.delete(effect),()=>effects.delete(effect))
-  return effect
+const studio=$('.studio'),clip=studio.querySelector('video')
+let stopped=reduce.matches,onScreen=false
+function updateClip(){
+ const play=onScreen&&!stopped&&!document.body.classList.contains('paused')&&!document.hidden
+ if(play)clip.play().catch(()=>{})
+ else clip.pause()
 }
-function lettering(node){
-  const title=node.textContent
-  const run=document.createElement('span')
-  run.setAttribute('aria-hidden','true')
-  node.setAttribute('aria-label',title)
-  const animations=[]
-  for(const ch of title){
-    if(ch===' '){run.append(' ');continue}
-    const letter=document.createElement('span')
-    letter.className='letter'
-    letter.textContent=ch
-    run.append(letter)
-    animations.push(animateOnce(letter,[
-      {transform:'translateY(.36em) rotateX(-68deg)',opacity:.18},
-      {transform:'translateY(0) rotateX(0deg)',opacity:1}
-    ],{duration:550,delay:animations.length*24,fill:'backwards',easing:'cubic-bezier(.2,.8,.22,1)'}))
-  }
-  node.replaceChildren(run)
-  Promise.allSettled(animations.map(a=>a.finished)).then(()=>{
-    node.textContent=title
-    node.removeAttribute('aria-label')
-  })
+function clipLabel(){
+ studio.setAttribute('aria-label',clip.paused?'Play coding animation':'Pause coding animation')
+ studio.querySelector('span').textContent=clip.paused?'▶':'Ⅱ'
 }
-if('IntersectionObserver' in window){
-  const trigger=new IntersectionObserver(entries=>{
-    for(const entry of entries){
-      if(!entry.isIntersecting)continue
-      const node=entry.target
-      trigger.unobserve(node)
-      if(!motion.matches)continue
-      if(node.matches('.projectTitle,.closing h2'))lettering(node)
-      else if(node.matches('#about figure')){
-        animateOnce(node,[{transform:'rotate(6deg) translateY(36px) scale(.91)'},{transform:'rotate(-4deg) translateY(-3px)'},{transform:'rotate(-3deg)'}],{duration:880,easing:'cubic-bezier(.2,.7,.25,1)'})
-      }else if(node.matches('#resume ul')){
-        Array.from(node.children).forEach((row,i)=>animateOnce(row,[{opacity:.15,transform:'translateX(-20px)'},{opacity:1,transform:'none'}],{delay:i*90,duration:540,easing:'ease-out',fill:'backwards'}))
-      }else{
-        animateOnce(node,[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)'}],{duration:660,easing:'cubic-bezier(.2,.8,.25,1)'})
-      }
-    }
-  },{rootMargin:'0px 0px -6% 0px'})
-  document.querySelectorAll('.projectTitle,.closing h2,#about figure,#resume ul,.award .thumb').forEach(n=>trigger.observe(n))
+clip.onplay=clip.onpause=clipLabel
+clipLabel()
+studio.onclick=()=>{
+ stopped=!clip.paused
+ if(!stopped&&document.body.classList.contains('paused'))$('.pause').click()
+ updateClip()
 }
-for(const screen of document.querySelectorAll('.screen')){
-  screen.addEventListener('pointermove',e=>{
-    if(!active||e.pointerType!=='mouse')return
-    const rect=screen.getBoundingClientRect()
-    const x=clamp((e.clientX-rect.left)/rect.width),y=clamp((e.clientY-rect.top)/rect.height)
-    prop(screen,'pitch',(0.5-y)*6+'deg')
-    prop(screen,'yaw',(x-0.5)*7+'deg')
-    prop(screen,'depth',1.055)
-    prop(screen,'px',x*100+'%')
-    prop(screen,'py',y*100+'%')
-    prop(screen,'glint',1)
-  })
-  screen.addEventListener('pointerleave',()=>screen.removeAttribute('style'))
-}
-motion.addEventListener('change',()=>{
-  if(!motion.matches)for(const effect of effects)effect.cancel()
-})
+$('.pause').addEventListener('click',updateClip)
+reduce.addEventListener('change',()=>{stopped=reduce.matches;updateClip()})
+document.addEventListener('visibilitychange',updateClip)
+new IntersectionObserver(([e])=>{onScreen=e.isIntersecting;updateClip()}).observe(studio)
